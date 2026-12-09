@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.http import FileResponse, Http404
 from django.urls import path, re_path
+from django.views.static import serve
 
 from market import admin_api, views
 
@@ -11,6 +12,13 @@ def frontend(request):
         raise Http404("Build the frontend or use the Vite development server.")
     response = FileResponse(page.open("rb"), content_type="text/html")
     response["Cache-Control"] = "no-cache"
+    return response
+
+
+def frontend_asset(request, asset):
+    response = serve(request, asset, document_root=settings.WHITENOISE_ROOT)
+    if asset.startswith("assets/"):
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 
@@ -37,5 +45,6 @@ urlpatterns = [
     path("api/admin/products/<int:pk>/", admin_api.product_detail),
     path("api/admin/categories/", admin_api.categories),
     path("api/admin/categories/<int:pk>/", admin_api.category_detail),
+    re_path(r"^(?P<asset>(?:assets|groceries|avatars)/[\w.-]+|favicon\.svg)$", frontend_asset),
     re_path(r"^(?:|compare|shop(?:/\d+)?|cart|orders|account|vendor|admin(?:/(?:vendors|products|categories))?)/?$", frontend),
 ]

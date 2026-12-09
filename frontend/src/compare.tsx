@@ -27,13 +27,19 @@ function OfferRow({ offer, best, mixedSources }: { offer: Offer; best: boolean; 
   </li>;
 }
 
-function ComparisonRow({ product, mixedSources }: { product: Comparison; mixedSources: boolean }) {
+function ComparisonRow({ product, mixedSources, marketplaceUrl }: {
+  product: Comparison; mixedSources: boolean; marketplaceUrl?: string;
+}) {
   const isLowest = (offer: Offer) => offer.available === true && offer.price === product.best_price;
   const offers = [...product.offers].sort((left, right) => Number(isLowest(right)) - Number(isLowest(left)));
+  const shopUrl = marketplaceUrl ? new URL("/shop", marketplaceUrl) : undefined;
+  shopUrl?.searchParams.set("q", product.name);
   return <article className="comparison-row">
     <div className="compare-product">
       <GroceryPhoto product={product} />
-      <div><h2>{product.name}</h2><p>{product.pack}</p></div>
+      <div><h2>{product.name}</h2><p>{product.pack}</p>
+        {shopUrl ? <a className="compare-shop-link" href={shopUrl.href} aria-label={`Shop for ${product.name}`}>Shop</a> : null}
+      </div>
     </div>
     <ul className="offer-list" aria-label={`Offers for ${product.name}`}>
       {offers.map(offer => <OfferRow key={offer.platform_slug} offer={offer} best={isLowest(offer)} mixedSources={mixedSources} />)}
@@ -41,8 +47,8 @@ function ComparisonRow({ product, mixedSources }: { product: Comparison; mixedSo
   </article>;
 }
 
-export function ComparePage({ pin, categories, onPinChange }: {
-  pin: string; categories: Category[]; onPinChange: (pin: string) => void;
+export function ComparePage({ pin, categories, onPinChange, marketplaceUrl }: {
+  pin: string; categories: Category[]; onPinChange: (pin: string) => void; marketplaceUrl?: string;
 }) {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
@@ -94,7 +100,7 @@ export function ComparePage({ pin, categories, onPinChange }: {
       {pin !== "560001" ? <><p>Sample prices are available for PIN 560001.</p><button className="button" onClick={() => onPinChange("560001")}>Use PIN 560001</button></> : null}
       {params.size ? <button className="button" onClick={() => setParams({})}>Clear filters</button> : null}
     </Empty> : null}
-    {count ? <div className="comparison-list">{results.data?.map(product => <ComparisonRow product={product} key={product.id} mixedSources={Boolean(hasSample && hasApproved)} />)}</div> : null}
+    {count ? <div className="comparison-list">{results.data?.map(product => <ComparisonRow product={product} key={product.id} mixedSources={Boolean(hasSample && hasApproved)} marketplaceUrl={marketplaceUrl} />)}</div> : null}
   </>;
 }
 

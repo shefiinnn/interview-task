@@ -24,7 +24,7 @@ export type User = {
   username: string; name: string; admin: boolean;
   vendor: { name: string; status: "approved" | "pending" | "rejected" } | null;
 };
-export type Session = { csrf: string; demo: boolean; user: User | null };
+export type Session = { csrf: string; demo: boolean; demo_accounts: boolean; user: User | null };
 
 let csrf = "";
 

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "django",
+  "buildCommand": "npm ci --prefix frontend && npm run build --prefix frontend && python manage.py migrate --noinput && python manage.py seed_demo",
+  "functions": {
+    "basketwise/wsgi.py": {
+      "includeFiles": "frontend/dist/**",
+      "maxDuration": 30
+    }
+  }
+}

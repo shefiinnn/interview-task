@@ -39,6 +39,7 @@ def account_data(request):
     return {
         "csrf": get_token(request),
         "demo": settings.DEMO_MODE,
+        "demo_accounts": settings.DEMO_ACCOUNTS,
         "user": {
             "username": user.username, "name": user.first_name or user.username, "admin": user.is_staff,
             "vendor": {"name": vendor.name, "status": vendor.status} if vendor else None,

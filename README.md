@@ -139,6 +139,19 @@ Run the Django suite on PostgreSQL to include the concurrent checkout test. With
 
 ## Deploy
 
+The Vercel deployment uses two Hobby projects from the same repository.
+
+| Project | Git root | Public site |
+| --- | --- | --- |
+| `basketwise-compare` | `frontend` | [Task 1 · Compare prices](https://basketwise-compare.vercel.app) |
+| `basketwise-marketplace` | Repository root | [Task 2 · Multi-vendor marketplace](https://basketwise-marketplace.vercel.app) |
+
+The comparison site forwards the public categories and compare requests to the marketplace's Django API. Product-level Shop links open the marketplace with that product already entered in search. The marketplace links back to the comparison site and handles sessions, checkout, vendor listings, and admin on its own origin.
+
+Set the comparison project's production variables `VITE_BASKETWISE_SITE=compare` and `VITE_MARKETPLACE_URL` to the marketplace URL. In the marketplace project, set `VITE_BASKETWISE_SITE=marketplace`, `VITE_COMPARE_URL`, `DATABASE_URL` for a dedicated PostgreSQL database, `DJANGO_DEBUG=0`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and `DJANGO_CSRF_TRUSTED_ORIGINS`. For the interview demo, set `BASKETWISE_DEMO_MODE=1` and a private `BASKETWISE_ADMIN_PASSWORD` before the first deploy. The build applies migrations and seeds the catalog. The hosted demo supports simulated orders and self-registration. The shared local demo passwords and shortcut sign-ins are disabled on Vercel.
+
+### Self-hosting
+
 Build the React bundle, install the Python dependencies, set PostgreSQL and Django environment variables, run `manage.py migrate` and `manage.py collectstatic --noinput`, then start `waitress-serve --listen=127.0.0.1:8000 basketwise.wsgi:application` behind a same-origin HTTPS reverse proxy. Set `DJANGO_DEBUG=0`, use a generated `DJANGO_SECRET_KEY`, restrict `DJANGO_ALLOWED_HOSTS`, and set `DJANGO_CSRF_TRUSTED_ORIGINS` to the HTTPS origin. Set appropriate proxy headers at the trusted ingress. Use a private assessment environment if you enable demo mode and seed the shared credentials. A normal deployment leaves `BASKETWISE_DEMO_MODE` disabled and does not seed demo accounts. Run `manage.py check --deploy` with the target environment settings.
 
 ## AI-assisted development example

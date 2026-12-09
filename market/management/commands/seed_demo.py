@@ -1,3 +1,5 @@
+import os
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -13,7 +15,7 @@ class Command(BaseCommand):
 
     def handle(self, **options):
         if not settings.DEMO_MODE:
-            raise CommandError("Demo mode must be enabled to seed public demo credentials.")
+            raise CommandError("Demo mode must be enabled to seed sample data.")
         with transaction.atomic():
             self.seed()
         call_command("refresh_prices", stdout=self.stdout)
@@ -29,11 +31,14 @@ class Command(BaseCommand):
             ("demo-admin", "Admin", "", None),
         ]
         vendors = []
+        admin_password = os.getenv("BASKETWISE_ADMIN_PASSWORD")
         for username, name, store, status in accounts:
             user, created = User.objects.get_or_create(username=username, defaults={"first_name": name})
-            if created:
-                user.set_password("BasketwiseDemo2026!")
-                user.is_staff = username == "demo-admin"
+            admin = username == "demo-admin"
+            if created or (admin and admin_password and not user.has_usable_password()):
+                password = "BasketwiseDemo2026!" if settings.DEMO_ACCOUNTS else admin_password if admin else None
+                user.set_password(password)
+                user.is_staff = admin
                 user.save()
             if store:
                 vendor, _ = Vendor.objects.get_or_create(owner=user, defaults={"name": store, "status": status})

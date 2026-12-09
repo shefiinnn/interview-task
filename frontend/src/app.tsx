@@ -9,6 +9,11 @@ import { useApi } from "./hooks";
 import { CartPage, OrdersPage, ProductPage, ShopPage, type CartLine } from "./shop";
 import { VendorPage } from "./vendor";
 
+const comparisonUrl = import.meta.env.VITE_COMPARE_URL as string | undefined;
+const marketplaceUrl = import.meta.env.VITE_MARKETPLACE_URL as string | undefined;
+const marketplaceOnly = import.meta.env.VITE_BASKETWISE_SITE === "marketplace";
+const home = marketplaceOnly ? "/shop" : "/compare";
+
 function loadCart(): CartLine[] {
   try {
     const data: unknown = JSON.parse(localStorage.getItem("basketwise.cart.v1") ?? "[]");
@@ -25,8 +30,39 @@ function loadPin() {
   } catch { return "560001"; }
 }
 
-export function App() {
+function usePin() {
   const [pin, setPin] = useState(loadPin);
+  useEffect(() => {
+    try { localStorage.setItem("basketwise.pin", pin); } catch { /* Storage can be disabled. */ }
+  }, [pin]);
+  return [pin, setPin] as const;
+}
+
+export function ComparisonApp() {
+  const [pin, setPin] = usePin();
+  const categories = useApi<Category[]>("/categories/");
+  return <>
+    <a className="skip-link" href="#main">Skip to content</a>
+    <header className="topbar">
+      <div className="topbar-inner">
+        <Link className="brand" to="/compare"><ShoppingBasket size={20} aria-hidden="true" /> Basketwise</Link>
+        <nav className="main-nav" aria-label="Main navigation">
+          <NavLink to="/compare">Compare</NavLink>
+          {marketplaceUrl ? <a href={marketplaceUrl}>Marketplace</a> : null}
+        </nav>
+      </div>
+    </header>
+    <main id="main" className="main">
+      <Routes>
+        <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} onPinChange={setPin} marketplaceUrl={marketplaceUrl} />} />
+        <Route path="*" element={<Navigate to="/compare" replace />} />
+      </Routes>
+    </main>
+  </>;
+}
+
+export function App() {
+  const [pin, setPin] = usePin();
   const [cart, setCart] = useState(loadCart);
   const [session, setSession] = useState<Session | null>(null);
   const [sessionError, setSessionError] = useState("");
@@ -41,10 +77,6 @@ export function App() {
     );
     return () => controller.abort();
   }, [accountAttempt]);
-
-  useEffect(() => {
-    try { localStorage.setItem("basketwise.pin", pin); } catch { /* Storage can be disabled. */ }
-  }, [pin]);
 
   useEffect(() => {
     try { localStorage.setItem("basketwise.cart.v1", JSON.stringify(cart)); } catch { /* Storage can be disabled. */ }
@@ -69,9 +101,9 @@ export function App() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link className="brand" to="/compare"><ShoppingBasket size={20} aria-hidden="true" /> Basketwise</Link>
+          <Link className="brand" to={home}><ShoppingBasket size={20} aria-hidden="true" /> Basketwise</Link>
           <nav className="main-nav" aria-label="Main navigation">
-            <NavLink to="/compare">Compare</NavLink>
+            {marketplaceOnly && comparisonUrl ? <a href={comparisonUrl}>Compare</a> : <NavLink to="/compare">Compare</NavLink>}
             <NavLink to="/shop">Shop</NavLink>
             <NavLink to="/orders">Orders</NavLink>
             {user?.vendor ? <NavLink to="/vendor">Vendor desk</NavLink> : null}
@@ -85,8 +117,8 @@ export function App() {
       </header>
       <main id="main" className="main">
         <Routes>
-          <Route path="/" element={<Navigate to="/compare" replace />} />
-          <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} onPinChange={setPin} />} />
+          <Route path="/" element={<Navigate to={home} replace />} />
+          {!marketplaceOnly ? <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} onPinChange={setPin} />} /> : null}
           <Route path="/shop" element={<ShopPage categories={categories.data ?? []} cart={cart} add={add} />} />
           <Route path="/shop/:id" element={<ProductPage cart={cart} add={add} />} />
           <Route path="/cart" element={<CartPage cart={cart} setCart={setCart} session={session} pin={pin} />} />
@@ -94,7 +126,7 @@ export function App() {
           <Route path="/account" element={<AccountPage session={session} save={setSession} loadError={sessionError} retry={() => setAccountAttempt(value => value + 1)} />} />
           <Route path="/vendor" element={<VendorPage user={user} categories={categories.data ?? []} saveSession={setSession} />} />
           <Route path="/admin/*" element={<AdminPage session={session} sessionError={sessionError} categories={categories.data ?? []} onCategoriesChanged={categories.reload} />} />
-          <Route path="*" element={<Navigate to="/compare" replace />} />
+          <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>
       </main>
       {!user?.vendor && !user?.admin ? <footer className="footer">

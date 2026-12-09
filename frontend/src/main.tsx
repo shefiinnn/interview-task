@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { App } from "./app";
+import { App, ComparisonApp } from "./app";
 import "./styles.css";
 
-createRoot(document.getElementById("root")!).render(<BrowserRouter><App /></BrowserRouter>);
+const Site = import.meta.env.VITE_BASKETWISE_SITE === "compare" ? ComparisonApp : App;
+createRoot(document.getElementById("root")!).render(<BrowserRouter><Site /></BrowserRouter>);

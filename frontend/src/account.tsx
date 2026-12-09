@@ -190,10 +190,10 @@ export function AccountPage({ session, save, loadError, retry }: {
 
   if (loadError) return <ErrorNotice>{loadError} <button className="text-button" onClick={retry}>Retry</button></ErrorNotice>;
   if (!session) return <Loading>Loading account…</Loading>;
-  if (session.user) return <Profile key={session.user.username} user={session.user} demo={session.demo}
+  if (session.user) return <Profile key={session.user.username} user={session.user} demo={session.demo_accounts}
     busy={pending === "logout"} error={error} signOut={() => void action("logout")} />;
 
-  return <div className={`account-page${session.demo ? "" : " account-single"}`}>
+  return <div className={`account-page${session.demo_accounts ? "" : " account-single"}`}>
     <header className="account-heading"><h1>Account</h1></header>
     <div className="account-grid">
       <section className="account-panel" aria-labelledby="account-form-title">
@@ -215,7 +215,7 @@ export function AccountPage({ session, save, loadError, retry }: {
           </button>
         </form>
       </section>
-      {session.demo ? <section className="account-panel account-demo" aria-labelledby="demo-title">
+      {session.demo_accounts ? <section className="account-panel account-demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Demo accounts</h2>
         <p className="account-demo-hint">Choose a role to sign in without a password.</p>
         <div className="demo-role-list">
