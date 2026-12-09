@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-basketwise}
+      POSTGRES_USER: ${POSTGRES_USER:-basketwise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-basketwise}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - basketwise-db:/var/lib/postgresql/data
+volumes:
+  basketwise-db:

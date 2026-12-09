@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+*.py[cod]
+*.sqlite3
+node_modules/
+dist/
+staticfiles/
+playwright-report/
+test-results/
+*.log

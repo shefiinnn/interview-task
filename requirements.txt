@@ -1,0 +1,8 @@
+Django>=5.2,<5.3
+djangorestframework>=3.16,<4
+psycopg[binary]>=3.2,<4
+requests>=2.32,<3
+beautifulsoup4>=4.13,<5
+whitenoise>=6.9,<7
+waitress>=3,<4
+python-dotenv>=1,<2
