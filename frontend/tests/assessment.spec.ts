@@ -112,7 +112,7 @@ test("a new vendor applies, gets approved, and manages a listing", async ({ page
   await page.getByRole("button", { name: "Add product", exact: true }).click();
   await page.getByLabel("Product name").fill("Dragon Fruit");
   await page.getByLabel("Pack size").fill("1 pc");
-  await page.getByLabel("Category", { exact: true }).selectOption({ label: "Fresh produce" });
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption({ label: "Fresh produce" });
   await page.getByLabel("Price (₹)").fill("89");
   await page.getByLabel("Stock quantity").fill("4");
   await page.getByRole("button", { name: "Save listing" }).click();

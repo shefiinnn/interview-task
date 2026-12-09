@@ -15,6 +15,7 @@ export default defineConfig({
     timeout: 30_000,
   } : undefined,
   use: {
+    actionTimeout: 15_000,
     baseURL,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     trace: "retain-on-failure",
