@@ -1,14 +1,14 @@
 import { ArrowLeft, Check, Minus, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, ApiError, dateTime, errorMessage, money, type Category, type Listing, type Order, type Session, type User } from "./api";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { api, ApiError, dateTime, errorMessage, money, type Category, type ListingSummary, type Order, type Session, type User } from "./api";
 import { useApi } from "./hooks";
 import { CategorySelect, Empty, ErrorNotice, GroceryPhoto, Loading, OrderGroup, PageHeading, ProductSearch, ShopLink } from "./shared";
 
-export type CartLine = { listing: Listing; quantity: number };
-type AddToCart = (listing: Listing, quantity?: number) => void;
+export type CartLine = { listing: ListingSummary; quantity: number };
+export type AddToCart = (listing: ListingSummary, quantity?: number) => void;
 
-function AddButton({ listing, quantity, add }: { listing: Listing; quantity: number; add: AddToCart }) {
+export function AddButton({ listing, quantity, add }: { listing: ListingSummary; quantity: number; add: AddToCart }) {
   const atLimit = quantity >= Math.min(listing.stock, 99);
   return <div className="add-action">
     <button className="button primary" disabled={atLimit} aria-label={atLimit ? undefined : `Add ${listing.product.name} to cart`} onClick={() => add(listing)}>
@@ -22,7 +22,7 @@ export function ShopPage({ categories, cart, add }: { categories: Category[]; ca
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const category = params.get("category") ?? "";
-  const listings = useApi<Listing[]>(`/products/?${new URLSearchParams({ q, category })}`);
+  const listings = useApi<ListingSummary[]>(`/products/?${new URLSearchParams({ q, category, summary: "1" })}`);
 
   return <>
     <PageHeading title="Shop groceries" />
@@ -46,29 +46,6 @@ export function ShopPage({ categories, cart, add }: { categories: Category[]; ca
       </article>)}
     </div> : null}
   </>;
-}
-
-export function ProductPage({ cart, add }: { cart: CartLine[]; add: AddToCart }) {
-  const { id } = useParams();
-  const { search } = useLocation();
-  const result = useApi<Listing>(id && /^\d+$/.test(id) ? `/products/${id}/` : null);
-  const listing = result.data;
-  return <div className="detail-page">
-    <Link className="back-link" to={{ pathname: "/shop", search }}><ArrowLeft size={16} aria-hidden="true" /> Back to shop</Link>
-    {result.loading ? <Loading>Loading product…</Loading> : null}
-    {result.error || !result.loading && !listing ? <ErrorNotice>{result.error || "Product not found."}</ErrorNotice> : null}
-    {listing ? <article className="detail-panel panel">
-      <GroceryPhoto product={listing.product} />
-      <div className="stack">
-        <h1>{listing.product.name}</h1>
-        <p>{listing.product.pack} · {listing.vendor}</p>
-        <p>{listing.product.description}</p>
-        <strong className="big-price">{money(listing.price)}</strong>
-        <p>{listing.stock > 0 ? `${listing.stock} in stock` : "Out of stock"}</p>
-        <AddButton listing={listing} quantity={cart.find(line => line.listing.id === listing.id)?.quantity ?? 0} add={add} />
-      </div>
-    </article> : null}
-  </div>;
 }
 
 async function checkoutKey(username: string, payload: unknown) {
@@ -106,7 +83,7 @@ export function CartPage({ cart, setCart, session, pin }: {
     try {
       const next = await Promise.all(cart.map(async line => {
         try {
-          const listing = await api<Listing>(`/products/${line.listing.id}/`);
+          const listing = await api<ListingSummary>(`/products/${line.listing.id}/?summary=1`);
           return { listing, quantity: Math.min(line.quantity, listing.stock || 1) };
         } catch (failure) {
           if (failure instanceof ApiError && failure.status === 404) return { ...line, listing: { ...line.listing, stock: 0 } };

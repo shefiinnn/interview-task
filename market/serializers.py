@@ -37,7 +37,11 @@ class VendorApplication(serializers.Serializer):
     store = serializers.CharField(max_length=100)
 
 
-class CompareFilters(serializers.Serializer):
+class SummaryOptions(serializers.Serializer):
+    summary = serializers.BooleanField(default=False)
+
+
+class CompareFilters(SummaryOptions):
     q = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     pin = serializers.RegexField(PIN_PATTERN, default="560001")
     category = serializers.SlugField(required=False, allow_blank=True, default="")
@@ -51,7 +55,7 @@ class CompareFilters(serializers.Serializer):
         return attrs
 
 
-class CatalogFilters(serializers.Serializer):
+class CatalogFilters(SummaryOptions):
     q = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     category = serializers.SlugField(required=False, allow_blank=True, default="")
 
@@ -110,18 +114,21 @@ class StatusUpdate(serializers.Serializer):
     status = serializers.ChoiceField(choices=VendorOrder.Status.values)
 
 
-def product_data(product):
-    return {
+def product_data(product, *, summary=False):
+    data = {
         "id": product.id, "slug": product.slug, "name": product.name, "brand": product.brand,
-        "pack": product.pack, "description": product.description, "image": product.image,
+        "pack": product.pack, "image": product.image,
         "category": product.category.name, "category_id": product.category_id,
     }
+    if not summary:
+        data["description"] = product.description
+    return data
 
 
-def listing_data(listing, owner_id=None):
+def listing_data(listing, owner_id=None, *, summary=False):
     return {
         "id": listing.id, "price": listing.price, "stock": listing.inventory.stock,
-        "vendor": listing.vendor.name, "product": product_data(listing.product),
+        "vendor": listing.vendor.name, "product": product_data(listing.product, summary=summary),
         "can_edit_product": owner_id is not None and listing.product.owner_id == owner_id,
     }
 

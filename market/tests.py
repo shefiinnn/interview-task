@@ -73,6 +73,18 @@ class AssessmentTests(TestCase):
         self.assertEqual(ProductPrice.objects.count(), before)
         self.assertFalse(ImportRun.objects.latest("id").succeeded)
 
+    def test_summary_requests_defer_product_descriptions(self):
+        comparison = self.api.get("/api/compare/", {"q": "Amul Milk", "summary": 1}).json()[0]
+        summary = self.api.get("/api/products/", {"q": "Amul Milk", "summary": 1}).json()[0]
+        product_url = f"/api/products/{summary['id']}/"
+        self.assertEqual(comparison["id"], summary["product"]["id"])
+        self.assertNotIn("description", comparison)
+        self.assertNotIn("description", summary["product"])
+        self.assertNotIn("description", self.api.get(product_url, {"summary": 1}).json()["product"])
+        self.assertTrue(self.api.get(product_url).json()["product"]["description"])
+        self.assertIn("description", self.api.get("/api/products/").json()[0]["product"])
+        self.assertIn("description", self.api.get("/api/compare/").json()[0])
+
     def test_pack_normalization_and_approved_snapshot_priority(self):
         self.assertEqual(normalize_pack("0.5 L"), normalize_pack("500 ml"))
         self.assertNotEqual(normalize_pack("0.5 L"), normalize_pack("5 L"))

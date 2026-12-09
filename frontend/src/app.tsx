@@ -1,14 +1,16 @@
 import { ShoppingBasket } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { api, errorMessage, type Category, type Listing, type Session } from "./api";
+import { api, errorMessage, type Category, type ListingSummary, type Session } from "./api";
 import { AccountPage } from "./account";
 import { AdminPage } from "./admin";
 import { ComparePage } from "./compare";
 import { useApi } from "./hooks";
-import { CartPage, OrdersPage, ProductPage, ShopPage, type CartLine } from "./shop";
+import { Loading } from "./shared";
+import { CartPage, OrdersPage, ShopPage, type CartLine } from "./shop";
 import { VendorPage } from "./vendor";
 
+const ProductPage = lazy(() => import("./product-page"));
 const comparisonUrl = import.meta.env.VITE_COMPARE_URL as string | undefined;
 const marketplaceUrl = import.meta.env.VITE_MARKETPLACE_URL as string | undefined;
 const marketplaceOnly = import.meta.env.VITE_BASKETWISE_SITE === "marketplace";
@@ -82,7 +84,7 @@ export function App() {
     try { localStorage.setItem("basketwise.cart.v1", JSON.stringify(cart)); } catch { /* Storage can be disabled. */ }
   }, [cart]);
 
-  function add(listing: Listing, quantity = 1) {
+  function add(listing: ListingSummary, quantity = 1) {
     setCart(items => {
       const previous = items.find(line => line.listing.id === listing.id);
       const count = Math.min((previous?.quantity ?? 0) + quantity, listing.stock, 99);
@@ -120,7 +122,11 @@ export function App() {
           <Route path="/" element={<Navigate to={home} replace />} />
           {!marketplaceOnly ? <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} onPinChange={setPin} />} /> : null}
           <Route path="/shop" element={<ShopPage categories={categories.data ?? []} cart={cart} add={add} />} />
-          <Route path="/shop/:id" element={<ProductPage cart={cart} add={add} />} />
+          <Route path="/shop/:id" element={
+            <Suspense fallback={<Loading>Loading product…</Loading>}>
+              <ProductPage cart={cart} add={add} />
+            </Suspense>
+          } />
           <Route path="/cart" element={<CartPage cart={cart} setCart={setCart} session={session} pin={pin} />} />
           <Route path="/orders" element={<OrdersPage user={user} />} />
           <Route path="/account" element={<AccountPage session={session} save={setSession} loadError={sessionError} retry={() => setAccountAttempt(value => value + 1)} />} />

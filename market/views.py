@@ -123,16 +123,22 @@ def compare(request):
 def products(request):
     filters = read(schemas.CatalogFilters, request.query_params)
     listings = PUBLIC_LISTINGS
+    if filters["summary"]:
+        listings = listings.defer("product__description")
     if filters["category"]:
         listings = listings.filter(product__category__slug=filters["category"])
     for word in filters["q"].split():
         listings = listings.filter(Q(product__name__icontains=word) | Q(product__brand__icontains=word))
-    return Response([schemas.listing_data(listing) for listing in listings.order_by("id")])
+    return Response([
+        schemas.listing_data(listing, summary=filters["summary"]) for listing in listings.order_by("id")
+    ])
 
 
 @api_view(["GET"])
 def product_detail(request, pk):
-    return Response(schemas.listing_data(get_object_or_404(PUBLIC_LISTINGS, pk=pk)))
+    summary = read(schemas.SummaryOptions, request.query_params)["summary"]
+    listings = PUBLIC_LISTINGS.defer("product__description") if summary else PUBLIC_LISTINGS
+    return Response(schemas.listing_data(get_object_or_404(listings, pk=pk), summary=summary))
 
 
 @api_view(["POST"])

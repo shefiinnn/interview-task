@@ -1,15 +1,17 @@
 export type Category = { id: number; name: string; slug: string };
-export type Product = {
-  id: number; slug: string; name: string; brand: string; pack: string; description: string;
+export type ProductSummary = {
+  id: number; slug: string; name: string; brand: string; pack: string;
   image: string; category: string; category_id: number;
 };
+export type Product = ProductSummary & { description: string };
 export type Offer = {
   platform: string; platform_slug: string; price: number; mrp: number | null;
   available: boolean | null; eta_minutes: number | null; observed_at: string;
   source: "fixture" | "approved"; stale: boolean; image: string;
 };
-export type Comparison = Product & { offers: Offer[]; best_price: number | null };
-export type Listing = { id: number; price: number; stock: number; vendor: string; product: Product; can_edit_product: boolean };
+export type Comparison = ProductSummary & { offers: Offer[]; best_price: number | null };
+export type ListingSummary = { id: number; price: number; stock: number; vendor: string; product: ProductSummary; can_edit_product: boolean };
+export type Listing = ListingSummary & { product: Product };
 export type Status = "placed" | "processing" | "shipped" | "delivered";
 export type Group = {
   id: number; order_id: string; vendor: string; subtotal: number; status: Status;

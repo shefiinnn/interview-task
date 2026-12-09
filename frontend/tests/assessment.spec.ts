@@ -45,6 +45,34 @@ test("comparison searches, identifies the cheapest offer, sorts and filters by p
   expect(errors).toEqual([]);
 });
 
+test("the shop defers offscreen images and fetches details after opening a product", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 480 });
+  const detailRequests: string[] = [];
+  page.on("request", request => {
+    if (/^\/api\/products\/\d+\/$/.test(new URL(request.url()).pathname)) detailRequests.push(request.url());
+  });
+  const summaryResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/products/" && url.searchParams.get("summary") === "1";
+  });
+  await page.goto("/shop");
+  const catalog = await (await summaryResponse).json();
+  expect(catalog[0].product).not.toHaveProperty("description");
+  const rice = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Basmati Rice", exact: true }) });
+  await expect(rice).toBeAttached();
+  await expect(rice.getByRole("img")).toHaveCount(0);
+  expect(detailRequests).toHaveLength(0);
+
+  await rice.scrollIntoViewIfNeeded();
+  await expect.poll(() => rice.getByRole("img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const detailResponse = page.waitForResponse(response => /^\/api\/products\/\d+\/$/.test(new URL(response.url()).pathname));
+  await rice.getByRole("link").click();
+  const detail = await (await detailResponse).json();
+  expect(detail.product.description).toBeTruthy();
+  await expect(page.getByText(detail.product.description, { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Basmati Rice" })).toHaveAttribute("loading", "eager");
+});
+
 test("mixed-vendor checkout and vendor fulfillment show up in customer history", async ({ page }) => {
   await signIn(page, "Shopper");
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Shop", exact: true }).click();

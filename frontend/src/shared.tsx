@@ -1,7 +1,7 @@
 import { AlertCircle, ImageOff, Search } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { money, type Category, type Group, type Product } from "./api";
+import { money, type Category, type Group, type ProductSummary } from "./api";
 
 export function ProductSearch({ query, label, onSearch }: { query: string; label: string; onSearch: (query: string) => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -24,13 +24,32 @@ export function CategorySelect({ categories, value, onChange }: {
   </select>;
 }
 
-export function GroceryPhoto({ product }: { product: Product }) {
+export function GroceryPhoto({ product, priority = false }: {
+  product: Pick<ProductSummary, "name" | "image">;
+  priority?: boolean;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
   const [failed, setFailed] = useState("");
+  const shouldLoad = priority || nearViewport || typeof IntersectionObserver === "undefined";
+  const hasImage = Boolean(product.image) && failed !== product.image;
+
+  useEffect(() => {
+    if (shouldLoad || !product.image || !frame.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      setNearViewport(true);
+      observer.disconnect();
+    }, { rootMargin: "240px 0px" });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [product.image, shouldLoad]);
+
   return (
-    <div className="grocery-photo">
-      {product.image && failed !== product.image
-        ? <img src={product.image} alt={product.name} loading="lazy" onError={() => setFailed(product.image)} />
-        : <ImageOff aria-hidden="true" size={30} />}
+    <div className="grocery-photo" ref={frame}>
+      {hasImage && shouldLoad ? <img src={product.image} alt={product.name} loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"} decoding="async" onError={() => setFailed(product.image)} /> : null}
+      {!hasImage ? <ImageOff aria-hidden="true" size={30} /> : null}
     </div>
   );
 }

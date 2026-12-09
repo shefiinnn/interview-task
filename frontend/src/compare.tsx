@@ -56,7 +56,7 @@ export function ComparePage({ pin, categories, onPinChange, marketplaceUrl }: {
   const sort = params.get("sort") ?? "featured";
   const min = params.get("min") ?? "";
   const max = params.get("max") ?? "";
-  const request = new URLSearchParams({ q, pin, category, sort });
+  const request = new URLSearchParams({ q, pin, category, sort, summary: "1" });
   if (min !== "") request.set("min_price", String(Math.round(Number(min) * 100)));
   if (max !== "") request.set("max_price", String(Math.round(Number(max) * 100)));
   const results = useApi<Comparison[]>(`/compare/?${request}`);

@@ -21,6 +21,7 @@ class Conflict(APIException):
 
 def comparison(filters):
     prefix = "platform_product__product"
+    summary = filters.get("summary", False)
     rows = ProductPrice.objects.filter(pin=filters["pin"], **{f"{prefix}__active": True})
     if filters["category"]:
         rows = rows.filter(**{f"{prefix}__category__slug": filters["category"]})
@@ -40,12 +41,16 @@ def comparison(filters):
             F("observed_at").desc(), F("id").desc(),
         ],
     )).filter(latest=1).order_by("platform_product__product_id", "platform_product__platform_id")
+    if summary:
+        rows = rows.defer(f"{prefix}__description")
 
     products = {}
     cutoff = timezone.now() - timedelta(minutes=30)
     for row in rows:
         mapping = row.platform_product
-        product = products.setdefault(mapping.product_id, {**product_data(mapping.product), "offers": []})
+        product = products.setdefault(
+            mapping.product_id, {**product_data(mapping.product, summary=summary), "offers": []},
+        )
         product["offers"].append({
             "platform": mapping.platform.name, "platform_slug": mapping.platform.slug,
             "price": row.price, "mrp": row.mrp, "available": row.available,
