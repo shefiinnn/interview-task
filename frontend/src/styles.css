@@ -305,7 +305,10 @@ textarea { resize: vertical; }
 @media (max-width: 360px) {
   .topbar .brand { font-size: 1.05rem; gap: 5px; }
   .topbar .brand-icon { width: 29px; height: 29px; }
-  .header-actions .account-link { width: 39px; flex-basis: 39px; }
+  .header-actions { gap: 3px; }
+  .header-actions .pin-button { padding-inline: 2px; }
+  .header-actions .account-link { width: 36px; flex-basis: 36px; }
+  .header-actions .cart-link { padding-inline: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }

@@ -126,12 +126,14 @@ test("a new vendor applies, gets approved, and manages a listing", async ({ page
   await expect(page.getByRole("heading", { name: "No listings yet" })).toBeVisible();
 });
 
-test("comparison and marketplace fit a 375px viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  for (const route of ["/compare", "/shop"]) {
-    await page.goto(route);
-    await expect(page.getByRole("heading", { name: "Amul Milk", exact: true })).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+test("comparison and marketplace fit narrow mobile viewports", async ({ page }) => {
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const route of ["/compare", "/shop"]) {
+      await page.goto(route);
+      await expect(page.getByRole("heading", { name: "Amul Milk", exact: true })).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
   }
 });
