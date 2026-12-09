@@ -6,7 +6,7 @@ import { AccountPage } from "./account";
 import { AdminPage } from "./admin";
 import { ComparePage } from "./compare";
 import { useApi } from "./hooks";
-import { Loading } from "./shared";
+import { ProductDetailLayout, ProductDetailSkeleton } from "./product-detail-layout";
 import { CartPage, OrdersPage, ShopPage, type CartLine } from "./shop";
 import { VendorPage } from "./vendor";
 
@@ -123,7 +123,7 @@ export function App() {
           {!marketplaceOnly ? <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} onPinChange={setPin} />} /> : null}
           <Route path="/shop" element={<ShopPage categories={categories.data ?? []} cart={cart} add={add} />} />
           <Route path="/shop/:id" element={
-            <Suspense fallback={<Loading>Loading product…</Loading>}>
+            <Suspense fallback={<ProductDetailLayout><ProductDetailSkeleton /></ProductDetailLayout>}>
               <ProductPage cart={cart} add={add} />
             </Suspense>
           } />

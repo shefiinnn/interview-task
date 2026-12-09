@@ -45,8 +45,18 @@ test("comparison searches, identifies the cheapest offer, sorts and filters by p
   expect(errors).toEqual([]);
 });
 
-test("the shop defers offscreen images and fetches details after opening a product", async ({ page }) => {
+test("the shop defers offscreen images and shows placeholders until images and details load", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 480 });
+  const imageGate = Promise.withResolvers<void>();
+  const detailGate = Promise.withResolvers<void>();
+  await page.route("**/groceries/basmati-rice.webp", async route => {
+    await imageGate.promise;
+    await route.continue();
+  });
+  await page.route(/\/api\/products\/\d+\/$/, async route => {
+    await detailGate.promise;
+    await route.continue();
+  });
   const detailRequests: string[] = [];
   page.on("request", request => {
     if (/^\/api\/products\/\d+\/$/.test(new URL(request.url()).pathname)) detailRequests.push(request.url());
@@ -61,13 +71,26 @@ test("the shop defers offscreen images and fetches details after opening a produ
   const rice = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Basmati Rice", exact: true }) });
   await expect(rice).toBeAttached();
   await expect(rice.getByRole("img")).toHaveCount(0);
+  await expect(rice.locator(".image-skeleton")).toHaveCount(0);
   expect(detailRequests).toHaveLength(0);
 
   await rice.scrollIntoViewIfNeeded();
+  const shimmer = rice.locator(".image-skeleton");
+  await expect(shimmer).toBeVisible();
+  expect(await shimmer.evaluate(el => getComputedStyle(el, "::after").animationName)).toBe("product-shimmer");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await shimmer.evaluate(el => getComputedStyle(el, "::after").animationName)).toBe("none");
+  imageGate.resolve();
   await expect.poll(() => rice.getByRole("img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(rice.getByRole("img")).toHaveCSS("opacity", "1");
+  await expect(shimmer).toHaveCount(0);
   const detailResponse = page.waitForResponse(response => /^\/api\/products\/\d+\/$/.test(new URL(response.url()).pathname));
   await rice.getByRole("link").click();
+  const detailSkeleton = page.getByRole("status").filter({ hasText: "Loading product…" });
+  await expect(detailSkeleton).toBeVisible();
+  detailGate.resolve();
   const detail = await (await detailResponse).json();
+  await expect(detailSkeleton).toHaveCount(0);
   expect(detail.product.description).toBeTruthy();
   await expect(page.getByText(detail.product.description, { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Basmati Rice" })).toHaveAttribute("loading", "eager");

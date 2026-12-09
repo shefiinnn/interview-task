@@ -30,9 +30,11 @@ export function GroceryPhoto({ product, priority = false }: {
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
+  const [loaded, setLoaded] = useState("");
   const [failed, setFailed] = useState("");
   const shouldLoad = priority || nearViewport || typeof IntersectionObserver === "undefined";
   const hasImage = Boolean(product.image) && failed !== product.image;
+  const imageReady = loaded === product.image;
 
   useEffect(() => {
     if (shouldLoad || !product.image || !frame.current) return;
@@ -47,8 +49,11 @@ export function GroceryPhoto({ product, priority = false }: {
 
   return (
     <div className="grocery-photo" ref={frame}>
+      {hasImage && shouldLoad && !imageReady ? <div className="loading-skeleton image-skeleton" aria-hidden="true" /> : null}
       {hasImage && shouldLoad ? <img src={product.image} alt={product.name} loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"} decoding="async" onError={() => setFailed(product.image)} /> : null}
+        className={imageReady ? "product-photo-ready" : undefined}
+        fetchPriority={priority ? "high" : "auto"} decoding="async"
+        onLoad={() => setLoaded(product.image)} onError={() => setFailed(product.image)} /> : null}
       {!hasImage ? <ImageOff aria-hidden="true" size={30} /> : null}
     </div>
   );
