@@ -1,83 +1,71 @@
-import { ArrowLeft, ArrowRight, Check, CreditCard, Minus, Plus, Search, ShoppingBag, Store, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Minus, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, dateTime, errorMessage, money, type Category, type Listing, type Order, type Session, type User } from "./api";
 import { useApi } from "./hooks";
-import { Empty, ErrorNotice, GroceryPhoto, Loading, OrderGroup, PageHeading, ShopLink } from "./shared";
+import { CategorySelect, Empty, ErrorNotice, GroceryPhoto, Loading, OrderGroup, PageHeading, ProductSearch, ShopLink } from "./shared";
 
 export type CartLine = { listing: Listing; quantity: number };
 type AddToCart = (listing: Listing, quantity?: number) => void;
 
-function AddButton({ listing, add }: { listing: Listing; add: AddToCart }) {
-  const [added, setAdded] = useState(false);
-  return <button className="button primary" disabled={listing.stock === 0} aria-label={`Add ${listing.product.name} to cart`}
-    onClick={() => { add(listing); setAdded(true); }}>
-    {added ? <Check size={17} /> : <Plus size={17} />} {listing.stock === 0 ? "Out of stock" : added ? "Add another" : "Add to cart"}
-  </button>;
+function AddButton({ listing, quantity, add }: { listing: Listing; quantity: number; add: AddToCart }) {
+  const atLimit = quantity >= Math.min(listing.stock, 99);
+  return <div className="add-action">
+    <button className="button primary" disabled={atLimit} aria-label={atLimit ? undefined : `Add ${listing.product.name} to cart`} onClick={() => add(listing)}>
+      {listing.stock === 0 ? "Out of stock" : atLimit ? "Limit reached" : "Add to cart"}
+    </button>
+    {quantity ? <small role="status">{quantity} in cart</small> : null}
+  </div>;
 }
 
-export function ShopPage({ categories, add }: { categories: Category[]; add: AddToCart }) {
+export function ShopPage({ categories, cart, add }: { categories: Category[]; cart: CartLine[]; add: AddToCart }) {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const category = params.get("category") ?? "";
   const listings = useApi<Listing[]>(`/products/?${new URLSearchParams({ q, category })}`);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = String(new FormData(event.currentTarget).get("search") ?? "").trim();
-    setParams({ q: next, category });
-  }
-
   return <>
-    <PageHeading title="Marketplace">Shop groceries from approved local vendors.</PageHeading>
-    <div className="shop-filters">
-      <form className="compact-search" onSubmit={submit}>
-        <Search size={20} />
-        <input name="search" key={q} defaultValue={q} maxLength={100} aria-label="Search marketplace" placeholder="Search the marketplace" />
-        <button className="button dark">Search</button>
-      </form>
-      <div className="category-tabs" aria-label="Marketplace categories">
-        <button aria-pressed={!category} className={!category ? "selected" : ""} onClick={() => setParams({ q })}>All items</button>
-        {categories.map(item => <button key={item.id} className={category === item.slug ? "selected" : ""} aria-pressed={category === item.slug} onClick={() => setParams({ q, category: item.slug })}>{item.name}</button>)}
-      </div>
+    <PageHeading title="Shop groceries" />
+    <div className="catalog-controls shop-controls">
+      <ProductSearch query={q} label="Search marketplace" onSearch={value => setParams({ q: value, category })} />
+      <CategorySelect categories={categories} value={category} onChange={value => setParams({ q, category: value })} />
     </div>
+    {listings.data ? <div className="result-bar" aria-live="polite">{listings.data.length} {listings.data.length === 1 ? "product" : "products"}{q ? ` for “${q}”` : ""}</div> : null}
     {listings.loading ? <Loading>Loading marketplace…</Loading> : null}
     {listings.error ? <ErrorNotice>{listings.error} <button className="text-button" onClick={listings.reload}>Retry</button></ErrorNotice> : null}
     {listings.data?.length === 0 ? <Empty title="No products found"><button className="button" onClick={() => setParams({})}>Clear filters</button></Empty> : null}
     {listings.data?.length ? <div className="card-grid shop-grid">
       {listings.data.map(listing => <article className="shop-card" key={listing.id}>
-        <Link to={`/shop/${listing.id}`} className="shop-product-link">
+        <Link to={{ pathname: `/shop/${listing.id}`, search: params.toString() }} className="shop-product-link">
           <GroceryPhoto product={listing.product} />
           <div className="shop-product">
-            <span className="product-category">{listing.product.category}</span>
-            <h2>{listing.product.name}</h2><p>{listing.product.pack}</p>
-            <p className="seller-name"><Store size={15} /> {listing.vendor}</p>
+            <h2>{listing.product.name}</h2><p>{listing.product.pack} · {listing.vendor}</p>
           </div>
         </Link>
-        <div className="shop-card-bottom"><strong className="big-price">{money(listing.price)}</strong><AddButton listing={listing} add={add} /></div>
+        <div className="shop-card-bottom"><strong className="big-price">{money(listing.price)}</strong><AddButton listing={listing} quantity={cart.find(line => line.listing.id === listing.id)?.quantity ?? 0} add={add} /></div>
       </article>)}
     </div> : null}
   </>;
 }
 
-export function ProductPage({ add }: { add: AddToCart }) {
+export function ProductPage({ cart, add }: { cart: CartLine[]; add: AddToCart }) {
   const { id } = useParams();
+  const { search } = useLocation();
   const result = useApi<Listing>(id && /^\d+$/.test(id) ? `/products/${id}/` : null);
   const listing = result.data;
   return <div className="detail-page">
-    <Link className="back-link" to="/shop"><ArrowLeft size={17} /> Marketplace</Link>
+    <Link className="back-link" to={{ pathname: "/shop", search }}><ArrowLeft size={16} aria-hidden="true" /> Back to shop</Link>
     {result.loading ? <Loading>Loading product…</Loading> : null}
     {result.error || !result.loading && !listing ? <ErrorNotice>{result.error || "Product not found."}</ErrorNotice> : null}
     {listing ? <article className="detail-panel panel">
       <GroceryPhoto product={listing.product} />
       <div className="stack">
-        <span className="product-category">{listing.product.category}</span>
         <h1>{listing.product.name}</h1>
         <p>{listing.product.pack} · {listing.vendor}</p>
         <p>{listing.product.description}</p>
         <strong className="big-price">{money(listing.price)}</strong>
         <p>{listing.stock > 0 ? `${listing.stock} in stock` : "Out of stock"}</p>
-        <AddButton key={listing.id} listing={listing} add={add} />
+        <AddButton listing={listing} quantity={cart.find(line => line.listing.id === listing.id)?.quantity ?? 0} add={add} />
       </div>
     </article> : null}
   </div>;
@@ -158,7 +146,7 @@ export function CartPage({ cart, setCart, session, pin }: {
   }
 
   return <>
-    <PageHeading title="Your cart">{cart.length ? "Review your groceries and delivery details." : "Your marketplace groceries will appear here."}</PageHeading>
+    <PageHeading title="Cart" />
     {cart.length === 0 ? <Empty title="Your cart is empty"><ShopLink /></Empty> :
       <div className="checkout-grid">
         <section className="panel cart-panel" aria-label="Items in your cart">
@@ -185,14 +173,14 @@ export function CartPage({ cart, setCart, session, pin }: {
           {message ? <p className="notice" role="status">{message}</p> : null}
           {error ? <ErrorNotice>{error}</ErrorNotice> : null}
           {!session ? <Loading>Loading account…</Loading> : !session.user ?
-            <Link className="button primary" to="/account?next=cart">Sign in to check out <ArrowRight size={17} /></Link> : !session.demo ?
+            <Link className="button primary" to="/account?next=cart">Sign in to check out</Link> : !session.demo ?
             <p className="notice">Demo checkout is currently unavailable.</p> :
             <form className="stack" onSubmit={checkout} key={session.user.username}>
               <label>Recipient<input name="recipient" defaultValue={session.user.name} autoComplete="name" maxLength={100} required /></label>
               <label>Delivery address<textarea name="address" autoComplete="street-address" rows={3} maxLength={240} required /></label>
               <label>Delivery PIN<input key={pin} name="pin" defaultValue={pin} autoComplete="postal-code" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} required /></label>
-              <p className="notice"><CreditCard size={18} /> Demo payment. No money is collected.</p>
-              <button className="button primary" disabled={busy || unavailable}><ShoppingBag size={18} /> {busy ? "Please wait…" : "Place demo order"}</button>
+              <p className="field-note">Demo checkout. No charge.</p>
+              <button className="button primary" disabled={busy || unavailable}>{busy ? "Placing order…" : "Place demo order"}</button>
             </form>}
         </section>
       </div>}
@@ -204,7 +192,7 @@ export function OrdersPage({ user }: { user: User | null }) {
   const location = useLocation();
   const recentId = location.state?.orderId;
   return <div className="order-page">
-    <PageHeading title="My orders">Track each vendor’s part of your order.</PageHeading>
+    <PageHeading title="Orders" />
     {recentId ? <p className="notice success" role="status"><Check size={18} /> Demo order placed. Your order number is {String(recentId).slice(0, 8)}.</p> : null}
     {!user ? <Empty title="Sign in to see your orders"><Link className="button primary" to="/account?next=orders">Sign in</Link></Empty> : null}
     {result.loading ? <Loading>Loading your orders…</Loading> : null}

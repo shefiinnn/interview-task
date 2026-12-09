@@ -33,7 +33,7 @@ class Command(BaseCommand):
             user, created = User.objects.get_or_create(username=username, defaults={"first_name": name})
             if created:
                 user.set_password("BasketwiseDemo2026!")
-                user.is_staff = user.is_superuser = username == "demo-admin"
+                user.is_staff = username == "demo-admin"
                 user.save()
             if store:
                 vendor, _ = Vendor.objects.get_or_create(owner=user, defaults={"name": store, "status": status})

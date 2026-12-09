@@ -21,7 +21,7 @@ Open [Basketwise](http://127.0.0.1:8000/compare). The app uses SQLite by default
 
 ### Demo accounts
 
-Open **Account** and choose a demo role, or sign in manually with the password `BasketwiseDemo2026!`.
+Open **Account → Demo accounts** and choose a role, or sign in manually with the password `BasketwiseDemo2026!`.
 
 | Role | Username |
 | --- | --- |
@@ -36,14 +36,15 @@ Demo accounts and checkout are available in demo mode. Use sample addresses. Che
 ## Review walkthrough
 
 1. **Compare.** Use PIN `560001`. Search **Amul Milk** and compare Blinkit at ₹34, Zepto at ₹32, and the synthetic Instamart offer at ₹35. Set a maximum price of ₹31 to check the empty state. Clear filters and sort by lowest price. Compare Fortune Sunflower Oil to see how an out-of-stock offer is displayed.
-2. **Refresh.** Run `manage.py refresh_prices` and use **Reload prices** to pull the persisted results. The fixture observation times are rounded to the minute, so a repeat run within a minute reuses the same observation keys. The import run history is available in Django Admin. A non-demo PIN has no fixture coverage.
+2. **Refresh.** Run `manage.py refresh_prices` and use **Reload prices** to pull the persisted results. The fixture observation times are rounded to the minute, so a repeat run within a minute reuses the same observation keys. A non-demo PIN has no fixture coverage.
 3. **Shop.** Sign in as the shopper. Add Amul Milk from Greenleaf Grocers and Tata Salt from The Pantry Co. Place a demo order and view the two vendor sections in **My orders**.
 4. **Fulfil.** Sign in as Greenleaf Grocers. Open **Vendor desk → Customer orders** and move that vendor's portion to Processing. Sign in as the shopper and confirm the order history reflects the change.
-5. **Approve and publish.** Register a vendor and see the pending state. Sign in as the administrator and open **Django administration → Vendors** to approve it. The approved account can create a product or use a shared catalog entry, update price and stock, and remove a listing. Admin also manages categories and products and can inspect all orders, payments, and commissions.
+5. **Approve and publish.** Register a vendor and see the pending state. Sign in as the administrator and open **Admin → Vendors** to approve or reject the application. The approved account can create a product or use a shared catalog entry, update price and stock, and remove a listing.
+6. **Manage the catalog.** In **Admin → Products**, create, edit, archive, or restore a product. In **Admin → Categories**, create, rename, or delete an empty category. Move products to another category before deleting one in use.
 
 ## Architecture
 
-React and Django share an origin when serving the production build. The browser uses Django sessions and CSRF tokens. Django REST Framework validates requests. Authorization and ownership checks in Django scope customer and vendor actions. Django Admin uses staff permissions.
+React and Django share an origin when serving the production build. The browser uses Django sessions and CSRF tokens. Django REST Framework validates requests. Authorization and ownership checks in Django scope customer and vendor actions. The Basketwise admin workspace uses staff-only APIs.
 
 ```mermaid
 erDiagram
@@ -82,7 +83,10 @@ erDiagram
 | `/api/vendor/catalog/` | GET | Approved vendor |
 | `/api/vendor/listings/`, `/api/vendor/listings/{id}/` | GET/POST, PATCH/DELETE respectively | Approved vendor. Writes are scoped to the owning vendor |
 | `/api/vendor/orders/`, `/api/vendor/orders/{id}/status/` | GET, PATCH respectively | Approved vendor. Status update expects status and applies to the vendor's own group |
-| `/admin/` | Django Admin | Staff with matching model permissions |
+| `/admin/` | Basketwise admin workspace | Staff |
+| `/api/admin/vendors/`, `/api/admin/vendors/{id}/` | GET, PATCH respectively | Staff. Review pending applications with `status=approved` or `status=rejected` |
+| `/api/admin/products/`, `/api/admin/products/{id}/` | GET/POST, PATCH respectively | Staff. Create and edit catalog products or set `active` to archive/restore |
+| `/api/admin/categories/`, `/api/admin/categories/{id}/` | GET/POST, PATCH/DELETE respectively | Staff. Only empty categories can be deleted |
 
 For a request outside the web app, keep the cookies from `GET /api/auth/session/` and send its `csrf` response as `X-CSRFToken` on mutations. Login rotates the token. API prices are integers in paise.
 
@@ -99,7 +103,7 @@ The sample Blinkit and Zepto comparison prices for the five specified products a
 .\.venv\Scripts\python.exe manage.py refresh_prices --platform zepto --approved-url
 ```
 
-The normalized JSON export is an array. The HTTPS adapter expects an object with an `items` array and a same-origin `next` link or null. Configure `BASKETWISE_FEED_URL` and, if required, `BASKETWISE_FEED_TOKEN` in the job environment. Create a Platform record in Admin before importing a new provider. A row has this shape:
+The normalized JSON export is an array. The HTTPS adapter expects an object with an `items` array and a same-origin `next` link or null. Configure `BASKETWISE_FEED_URL` and, if required, `BASKETWISE_FEED_TOKEN` in the job environment. The demo seeds its platform records. For a new provider, create its record through `manage.py shell` using `market.models.Platform`. A row has this shape:
 
 ```json
 {
@@ -118,7 +122,7 @@ The normalized JSON export is an array. The HTTPS adapter expects an object with
 
 Optional fields include `variant`, `barcode`, and an HTTPS `image` URL. For a saved HTML export, use `--html-file`. The sample parser reads elements marked `data-offer` with matching `data-*` attributes, such as `data-sku` and `data-observed-at`. Confirmed SKU mappings are reused. For new SKUs, the importer checks barcode, then exact normalized name, brand, variant, and pack. Leftover SKUs are recorded in the import run for review.
 
-Schedule the same refresh command through Windows Task Scheduler or a hosted scheduled job per approved feed. Set the interval to the provider's quota and observation cadence. The importer stops on 429, records any `Retry-After` value, and preserves the previous observations. Configure the scheduler to honor that retry window. Invalid or unsuccessful refreshes are visible in **Import runs**.
+Schedule the same refresh command through Windows Task Scheduler or a hosted scheduled job per approved feed. Set the interval to the provider's quota and observation cadence. The importer stops on 429, records any `Retry-After` value, and preserves the previous observations. Configure the scheduler to honor that retry window. Review failed refreshes through the job output or the `market.models.ImportRun` records in `manage.py shell`.
 
 ## Tests
 

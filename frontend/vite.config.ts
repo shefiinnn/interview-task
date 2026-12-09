@@ -10,7 +10,6 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": { target: django },
-      "/admin": { target: django },
       "/static": { target: django },
     },
   },

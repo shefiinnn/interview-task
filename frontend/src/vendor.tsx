@@ -1,5 +1,5 @@
-import { ClipboardList, PackagePlus, Pencil, Plus, Store, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, dateTime, errorMessage, money, type Category, type Listing, type Product, type Session, type Status, type User, type VendorOrder } from "./api";
 import { useApi } from "./hooks";
@@ -11,8 +11,8 @@ export function VendorPage({ user, categories, saveSession }: {
   user: User | null; categories: Category[]; saveSession: (session: Session) => void;
 }) {
   return !user ? <>
-    <PageHeading title="Sell on Basketwise">List groceries, manage stock, and fulfil orders from one vendor desk.</PageHeading>
-    <section className="panel inline-links"><Link className="button primary" to="/account?apply=1"><Store size={18} /> Register as a vendor</Link><Link className="button" to="/account">Sign in</Link></section>
+    <PageHeading title="Sell on Basketwise" />
+    <div className="inline-links"><Link className="button primary" to="/account?apply=1">Register as a vendor</Link><Link className="button" to="/account">Sign in</Link></div>
   </> : user.vendor?.status === "approved" ?
     <VendorDesk key={user.username} username={user.username} store={user.vendor.name} categories={categories} /> :
     <VendorApplication key={user.username} user={user} saveSession={saveSession} />;
@@ -40,14 +40,14 @@ function VendorApplication({ user, saveSession }: { user: User; saveSession: (se
     finally { setBusy(false); }
   }
   return <div className="narrow-page">
-    <PageHeading title={vendor?.name ?? "Become a vendor"}>Vendor applications are reviewed before listings can go live.</PageHeading>
+    <PageHeading title={vendor?.name ?? "Become a vendor"} />
     <div className="panel stack">
       {error ? <ErrorNotice>{error}</ErrorNotice> : null}
       {vendor ? <>
         <h2>{vendor.status === "pending" ? "Application pending" : "Application rejected"}</h2>
         <p>{vendor.status === "pending" ? "You can publish products once an administrator approves your store." : "Contact an administrator if you need to resubmit your application."}</p>
         <button className="button" disabled={busy} onClick={() => void refresh()}>Check application status</button>
-      </> : user.admin ? <a className="button primary" href="/admin/">Open administration</a> :
+      </> : user.admin ? <Link className="button primary" to="/admin">Open admin</Link> :
         <form className="stack" onSubmit={submit}>
           <label>Store name<input name="store" autoComplete="organization" maxLength={100} required /></label>
           <button className="button primary" disabled={busy}>Submit application</button>
@@ -92,11 +92,11 @@ function VendorDesk({ username, store, categories }: { username: string; store: 
   function switchTab(next: typeof tab) { setTab(next); setError(""); setMessage(""); setEditing(null); setRemoving(null); }
 
   return <>
-    <PageHeading title={store}>Manage your listings, inventory, and customer orders.</PageHeading>
+    <PageHeading title={store} />
     <div className="vendor-toolbar">
       <div className="category-tabs" aria-label="Vendor desk">
-        <button aria-pressed={tab === "listings"} className={tab === "listings" ? "selected" : ""} onClick={() => switchTab("listings")}><Store size={16} /> Listings</button>
-        <button aria-pressed={tab === "orders"} className={tab === "orders" ? "selected" : ""} onClick={() => switchTab("orders")}><ClipboardList size={16} /> Customer orders</button>
+        <button aria-pressed={tab === "listings"} className={tab === "listings" ? "selected" : ""} onClick={() => switchTab("listings")}>Products</button>
+        <button aria-pressed={tab === "orders"} className={tab === "orders" ? "selected" : ""} onClick={() => switchTab("orders")}>Customer orders</button>
       </div>
       {tab === "listings" ? <button className="button primary" onClick={() => setEditing("new")}><Plus size={18} /> Add product</button> : null}
     </div>
@@ -111,7 +111,7 @@ function VendorDesk({ username, store, categories }: { username: string; store: 
         }} /> : null}
       {listings.loading ? <Loading>Loading listings…</Loading> : null}
       {listings.error ? <ErrorNotice>{listings.error} <button className="text-button" onClick={listings.reload}>Retry</button></ErrorNotice> : null}
-      {listings.data?.length === 0 ? <Empty title="No listings yet"><button className="button primary" onClick={() => setEditing("new")}><PackagePlus size={18} /> Add your first product</button></Empty> : null}
+      {listings.data?.length === 0 && !editing ? <Empty title="No listings yet" /> : null}
       {listings.data?.length ? <div className="panel vendor-list">
         {listings.data.map(listing => <article className="vendor-item" key={listing.id}>
           <GroceryPhoto product={listing.product} />
@@ -154,6 +154,9 @@ function ListingForm({ listing, categories, onCancel, onSave }: {
   const catalog = useApi<Product[]>(!listing && useCatalog ? "/vendor/catalog/" : null);
   const custom = listing ? listing.can_edit_product : !useCatalog;
   const product = listing?.product;
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => { heading.current?.focus(); }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -179,7 +182,7 @@ function ListingForm({ listing, categories, onCancel, onSave }: {
   }
 
   return <form className="panel listing-form stack" onSubmit={submit}>
-    <div className="group-header"><h2>{listing ? `Edit ${product?.name}` : "Add product"}</h2><button className="button" type="button" disabled={busy} onClick={onCancel}>Cancel</button></div>
+    <div className="group-header"><h2 ref={heading} tabIndex={-1}>{listing ? `Edit ${product?.name}` : "Add product"}</h2><button className="button" type="button" disabled={busy} onClick={onCancel}>Cancel</button></div>
     {!listing ? <label className="checkbox-label"><input type="checkbox" checked={useCatalog} onChange={event => setUseCatalog(event.target.checked)} /> Use an existing catalog product</label> : null}
     {catalog.loading ? <Loading>Loading catalog…</Loading> : null}
     {catalog.error ? <ErrorNotice>{catalog.error} <button type="button" className="text-button" onClick={catalog.reload}>Retry</button></ErrorNotice> : null}
@@ -188,18 +191,23 @@ function ListingForm({ listing, categories, onCancel, onSave }: {
     </select></label> : null}
     {custom ? <div className="form-grid">
       <label>Product name<input name="name" maxLength={120} defaultValue={product?.name} required /></label>
-      <label>Brand<input name="brand" maxLength={80} defaultValue={product?.brand} /></label>
       <label>Pack size<input name="pack" maxLength={40} placeholder="500 g" defaultValue={product?.pack} required /></label>
       <label>Category<select name="category" required defaultValue={product?.category_id ?? ""}><option value="" disabled>Choose a category</option>
         {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
       </select></label>
-      <label className="form-wide">Description<textarea name="description" rows={2} maxLength={500} defaultValue={product?.description} /></label>
-      <label className="form-wide">Image URL (optional)<input name="image" type="url" maxLength={500} placeholder="https://…" defaultValue={product?.image} /></label>
     </div> : null}
     <div className="form-grid">
       <label>Price (₹)<input name="price" type="number" min="0" max="100000" step="0.01" defaultValue={listing ? listing.price / 100 : ""} required /></label>
       <label>Stock quantity<input name="stock" type="number" min="0" max="100000" step="1" defaultValue={listing?.stock ?? ""} required /></label>
     </div>
+    {custom ? <details className="optional-fields" open={Boolean(product?.brand || product?.description || product?.image)}>
+      <summary>Optional product details</summary>
+      <div className="form-grid">
+        <label>Brand<input name="brand" maxLength={80} defaultValue={product?.brand} /></label>
+        <label>Image URL<input name="image" type="url" maxLength={500} placeholder="https://…" defaultValue={product?.image} /></label>
+        <label className="form-wide">Description<textarea name="description" rows={2} maxLength={500} defaultValue={product?.description} /></label>
+      </div>
+    </details> : null}
     {error ? <ErrorNotice>{error}</ErrorNotice> : null}
     <button className="button primary" disabled={busy || catalog.loading}>{busy ? "Saving…" : "Save listing"}</button>
   </form>;

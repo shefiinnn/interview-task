@@ -16,13 +16,13 @@ test("comparison searches, identifies the cheapest offer, sorts and filters by p
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/compare");
-  await expect(page.getByRole("heading", { name: "One basket. Better prices." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Compare prices" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Amul Milk", exact: true })).toBeVisible();
-  await expect(page.locator('img[src="/groceries/hero.webp"]')).toHaveJSProperty("complete", true);
-  expect(await page.locator('img[src="/groceries/hero.webp"]').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole("img", { name: "Amul Milk" })).toHaveJSProperty("complete", true);
+  expect(await page.getByRole("img", { name: "Amul Milk" }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 
-  await page.getByRole("textbox", { name: "Search groceries" }).fill("Amul Milk");
-  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search groceries" }).fill("Amul Milk");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   const milk = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Amul Milk" }) });
   await expect(milk.locator(".offer-row.best")).toContainText("Zepto");
   await expect(milk.locator(".offer-row.best")).toContainText("₹32");
@@ -40,17 +40,21 @@ test("comparison searches, identifies the cheapest offer, sorts and filters by p
   await page.getByRole("textbox", { name: "Delivery PIN" }).fill("110001");
   await page.getByRole("button", { name: "Set PIN code" }).click();
   await expect(page.getByRole("heading", { name: "No matching offers" })).toBeVisible();
+  await page.getByRole("button", { name: "Use PIN 560001" }).click();
+  await expect(page.getByRole("article").first()).toContainText("Maggi Masala Noodles");
   expect(errors).toEqual([]);
 });
 
 test("mixed-vendor checkout and vendor fulfillment show up in customer history", async ({ page }) => {
   await signIn(page, "Shopper");
-  await page.getByRole("link", { name: "Marketplace", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Shop", exact: true }).click();
+  await page.getByRole("combobox", { name: "Product category" }).selectOption({ label: "Dairy & eggs" });
   await page.getByRole("link", { name: /Amul Milk/ }).click();
   await expect(page.getByRole("heading", { name: "Amul Milk" })).toBeVisible();
   await page.getByRole("button", { name: "Add Amul Milk to cart" }).click();
-  await page.getByRole("link", { name: "Marketplace", exact: true }).first().click();
-  await page.getByRole("button", { name: "Pantry staples", exact: true }).click();
+  await page.getByRole("link", { name: "Back to shop", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Product category" })).toHaveValue("dairy");
+  await page.getByRole("combobox", { name: "Product category" }).selectOption({ label: "Pantry staples" });
   await page.getByRole("button", { name: "Add Tata Salt to cart" }).click();
   await page.getByRole("link", { name: "Cart, 2 items" }).click();
   await page.getByRole("textbox", { name: "Delivery address" }).fill("15 Demo Lane, Bengaluru");
@@ -91,22 +95,22 @@ test("a new vendor applies, gets approved, and manages a listing", async ({ page
   await page.getByLabel("Your name").fill("Demo Grower");
   await page.getByLabel("Store name").fill(store);
   await page.getByLabel("Username").fill(`grower-${suffix}`);
-  await page.getByLabel("Password").fill("UniqueGrower2026!");
+  await page.getByLabel("Password", { exact: true }).fill("UniqueGrower2026!");
   await page.getByRole("button", { name: "Submit application" }).click();
   await expect(page.getByRole("heading", { name: "Application pending" })).toBeVisible();
   await signOut(page);
 
   await signIn(page, "Administrator");
-  await page.getByRole("link", { name: "Django administration" }).click();
-  await page.getByRole("link", { name: "Vendors", exact: true }).click();
-  await page.getByRole("link", { name: store, exact: true }).click();
-  await page.getByLabel("Status").selectOption("approved");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("was changed successfully", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Open admin" }).click();
+  await expect(page.getByRole("heading", { name: "Admin workspace" })).toBeVisible();
+  const vendor = page.getByRole("article").filter({ has: page.getByRole("heading", { name: store, exact: true }) });
+  await expect(vendor.getByText("Pending", { exact: true })).toBeVisible();
+  await vendor.getByRole("button", { name: `Approve ${store}` }).click();
+  await expect(vendor.getByText("Approved", { exact: true })).toBeVisible();
   await signOut(page);
 
   await page.getByLabel("Username").fill(`grower-${suffix}`);
-  await page.getByLabel("Password").fill("UniqueGrower2026!");
+  await page.getByLabel("Password", { exact: true }).fill("UniqueGrower2026!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("link", { name: "Vendor desk" }).first().click();
   await page.getByRole("button", { name: "Add product", exact: true }).click();
@@ -126,6 +130,69 @@ test("a new vendor applies, gets approved, and manages a listing", async ({ page
   await expect(page.getByRole("heading", { name: "No listings yet" })).toBeVisible();
 });
 
+test("the custom admin manages catalog records and blocks non-staff accounts", async ({ page }) => {
+  await page.goto("/admin/products");
+  await expect(page.getByRole("heading", { name: "Administrator access required" })).toBeVisible();
+  await signIn(page, "Shopper");
+  await page.goto("/admin/categories");
+  await expect(page.getByRole("heading", { name: "Administrator access required" })).toBeVisible();
+  await signOut(page);
+
+  const suffix = Date.now().toString(36);
+  const rejectedStore = `Test stall ${suffix}`;
+  await page.goto("/account?apply=1");
+  await page.getByLabel("Your name").fill("Test Vendor");
+  await page.getByLabel("Store name").fill(rejectedStore);
+  await page.getByLabel("Username").fill(`stall-${suffix}`);
+  await page.getByLabel("Password", { exact: true }).fill("UniqueStall2026!");
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page.getByRole("heading", { name: "Application pending" })).toBeVisible();
+  await signOut(page);
+
+  await signIn(page, "Administrator");
+  await page.getByRole("link", { name: "Open admin" }).click();
+  await page.getByRole("searchbox", { name: "Search vendors" }).fill(rejectedStore);
+  const application = page.getByRole("article").filter({ has: page.getByRole("heading", { name: rejectedStore, exact: true }) });
+  await application.getByRole("button", { name: `Reject ${rejectedStore}`, exact: true }).click();
+  await application.getByRole("button", { name: "Confirm rejection" }).click();
+  await expect(application.getByText("Rejected", { exact: true })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Admin sections" });
+  await nav.getByRole("link", { name: "Categories" }).click();
+  const categoryName = `Seasonal ${suffix}`;
+  const renamed = `Seasonal specials ${suffix}`;
+  const product = `Mulberries ${suffix}`;
+  await page.getByRole("button", { name: "Add category" }).click();
+  await page.getByLabel("Category name").fill(categoryName);
+  await page.getByRole("button", { name: "Save category" }).click();
+  await page.getByRole("button", { name: `Rename ${categoryName}`, exact: true }).click();
+  await page.getByLabel("Category name").fill(renamed);
+  await page.getByRole("button", { name: "Save category" }).click();
+  await expect(page.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
+
+  await nav.getByRole("link", { name: "Products" }).click();
+  await page.getByRole("button", { name: "Add product" }).click();
+  await page.getByLabel("Product name").fill(product);
+  await page.getByLabel("Pack size").fill("250 g");
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption({ label: renamed });
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page.getByRole("heading", { name: product, exact: true })).toBeVisible();
+
+  await nav.getByRole("link", { name: "Categories" }).click();
+  await expect(page.getByRole("button", { name: `Delete ${renamed}`, exact: true })).toBeDisabled();
+  await nav.getByRole("link", { name: "Products" }).click();
+  await page.getByRole("button", { name: `Edit ${product}`, exact: true }).click();
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption({ label: "Fresh produce" });
+  await page.getByRole("button", { name: "Save product" }).click();
+  await page.getByRole("button", { name: `Archive ${product}`, exact: true }).click();
+  await page.getByRole("button", { name: `Restore ${product}`, exact: true }).click();
+  await expect(page.getByRole("button", { name: `Archive ${product}`, exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "Categories" }).click();
+  await page.getByRole("button", { name: `Delete ${renamed}`, exact: true }).click();
+  await page.getByRole("button", { name: "Confirm deletion" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `${renamed} deleted.` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: renamed, exact: true })).toHaveCount(0);
+});
+
 test("comparison and marketplace fit narrow mobile viewports", async ({ page }) => {
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 812 });
@@ -136,4 +203,34 @@ test("comparison and marketplace fit narrow mobile viewports", async ({ page }) 
       expect(overflow).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test("account forms, demo portraits, and saved avatar choices work on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/account");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("demo-password");
+  await page.getByRole("button", { name: "Show password", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "password");
+
+  await page.getByRole("button", { name: "Create account form" }).click();
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await page.getByRole("button", { name: "Sell on Basketwise", exact: true }).click();
+  await expect(page.getByLabel("Store name")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+
+  const shopper = page.getByRole("button", { name: "Shopper", exact: true });
+  await expect.poll(() => shopper.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await shopper.click();
+  await page.getByRole("button", { name: "Change avatar" }).click();
+  await expect(page.getByRole("radio", { name: "Peach portrait" })).toBeChecked();
+  await page.getByRole("radio", { name: "Blue portrait" }).check();
+  await expect(page.getByRole("status").filter({ hasText: "Avatar saved on this device." })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".profile-summary img")).toHaveAttribute("src", "/avatars/pantry.webp");
+  await signOut(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

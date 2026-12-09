@@ -132,9 +132,11 @@ class AssessmentTests(TestCase):
         self.api.credentials(HTTP_X_CSRFTOKEN=response.json()["csrf"])
         self.assertEqual(self.api.get("/api/vendor/listings/").status_code, 403)
         vendor = Vendor.objects.get(name="New Test Store")
-        self.client.force_login(self.User.objects.get(username="demo-admin"))
-        admin = self.client.post("/admin/market/vendor/", {"action": "approve", "_selected_action": [vendor.id]})
-        self.assertEqual(admin.status_code, 302)
+        admin = APIClient()
+        admin.force_authenticate(self.User.objects.create_user("catalog-staff", is_staff=True))
+        decision = admin.patch(f"/api/admin/vendors/{vendor.id}/", {"status": "approved"}, format="json")
+        self.assertEqual(decision.status_code, 200)
+        self.assertEqual(decision.json()["status"], "approved")
         category = self.milk.product.category_id
         created = self.api.post("/api/vendor/listings/", {
             "product": {"name": "Organic Oats", "pack": "400 g", "category": category},
@@ -148,6 +150,57 @@ class AssessmentTests(TestCase):
         self.assertEqual(changed.json()["stock"], 4)
         self.assertEqual(self.api.delete(f"/api/vendor/listings/{listing}/").status_code, 204)
         self.assertEqual(self.api.get(f"/api/products/{listing}/").status_code, 404)
+
+    def test_custom_admin_restricts_access_and_records_vendor_decisions(self):
+        vendor = Vendor.objects.get(owner__username="morning")
+        path = f"/api/admin/vendors/{vendor.id}/"
+        self.assertEqual(self.api.get("/api/admin/vendors/").status_code, 403)
+        for user in (self.shopper, self.greenleaf):
+            self.api.force_authenticate(user)
+            for collection in ("vendors", "products", "categories"):
+                self.assertEqual(self.api.get(f"/api/admin/{collection}/").status_code, 403)
+            self.assertEqual(self.api.patch(path, {"status": "approved"}, format="json").status_code, 403)
+            self.assertEqual(self.api.post("/api/admin/categories/", {"name": "Forbidden"}, format="json").status_code, 403)
+
+        staff = self.User.objects.create_user("reviewer", is_staff=True)
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(staff)
+        self.assertEqual(client.patch(path, {"status": "rejected"}, format="json").status_code, 403)
+        client.credentials(HTTP_X_CSRFTOKEN=client.get("/api/auth/session/").json()["csrf"])
+        self.assertEqual(len(client.get("/api/admin/vendors/").json()), Vendor.objects.count())
+        self.assertEqual(client.patch(path, {"status": "rejected"}, format="json").json()["status"], "rejected")
+        self.assertEqual(client.patch(path, {"status": "rejected"}, format="json").status_code, 200)
+        self.assertEqual(client.patch(path, {"status": "approved"}, format="json").status_code, 409)
+        self.api.force_authenticate(self.User.objects.get(pk=vendor.owner_id))
+        self.assertEqual(self.api.get("/api/auth/session/").json()["user"]["vendor"]["status"], "rejected")
+        self.assertEqual(self.api.get("/api/vendor/listings/").status_code, 403)
+
+    def test_custom_admin_catalog_management_preserves_existing_listings(self):
+        self.api.force_authenticate(self.User.objects.create_user("catalog-manager", is_staff=True))
+        category = self.api.post("/api/admin/categories/", {"name": "Seasonal"}, format="json")
+        self.assertEqual(category.status_code, 201)
+        category_id = category.json()["id"]
+        category_path = f"/api/admin/categories/{category_id}/"
+        renamed = self.api.patch(category_path, {"name": "Seasonal specials"}, format="json")
+        self.assertEqual(renamed.json()["slug"], "seasonal")
+        product = self.api.post("/api/admin/products/", {
+            "name": "Mulberries", "pack": "250 g", "category": category_id, "barcode": "",
+        }, format="json")
+        self.assertEqual(product.status_code, 201)
+        self.assertIsNone(product.json()["barcode"])
+        self.assertEqual(self.api.delete(category_path).status_code, 409)
+        product_path = f"/api/admin/products/{product.json()['id']}/"
+        self.assertEqual(self.api.patch(product_path, {"category": self.milk.product.category_id}, format="json").status_code, 200)
+        self.assertEqual(self.api.delete(category_path).status_code, 204)
+
+        milk_path = f"/api/admin/products/{self.milk.product_id}/"
+        edited = self.api.patch(milk_path, {"name": "Amul Milk", "image": self.milk.product.image}, format="json")
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(self.api.patch(milk_path, {"active": False}, format="json").status_code, 200)
+        self.assertEqual(self.api.get(f"/api/products/{self.milk.id}/").status_code, 404)
+        self.assertEqual(self.api.get("/api/compare/", {"q": "amul milk"}).json(), [])
+        self.assertEqual(self.api.patch(milk_path, {"active": True}, format="json").status_code, 200)
+        self.assertEqual(self.api.get(f"/api/products/{self.milk.id}/").status_code, 200)
 
     def test_checkout_split_idempotency_commission_and_order_permissions(self):
         self.api.force_authenticate(self.shopper)

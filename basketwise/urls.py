@@ -1,9 +1,8 @@
 from django.conf import settings
-from django.contrib import admin
 from django.http import FileResponse, Http404
 from django.urls import path, re_path
 
-from market import views
+from market import admin_api, views
 
 
 def frontend(request):
@@ -16,7 +15,6 @@ def frontend(request):
 
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
     path("api/auth/session/", views.session),
     path("api/auth/login/", views.sign_in),
     path("api/auth/register/", views.register),
@@ -33,5 +31,11 @@ urlpatterns = [
     path("api/vendor/listings/<int:pk>/", views.vendor_listing),
     path("api/vendor/orders/", views.vendor_orders),
     path("api/vendor/orders/<int:pk>/status/", views.vendor_order_status),
-    re_path(r"^(?:|compare|shop(?:/\d+)?|cart|orders|account|vendor)/?$", frontend),
+    path("api/admin/vendors/", admin_api.vendors),
+    path("api/admin/vendors/<int:pk>/", admin_api.vendor_decision),
+    path("api/admin/products/", admin_api.products),
+    path("api/admin/products/<int:pk>/", admin_api.product_detail),
+    path("api/admin/categories/", admin_api.categories),
+    path("api/admin/categories/<int:pk>/", admin_api.category_detail),
+    re_path(r"^(?:|compare|shop(?:/\d+)?|cart|orders|account|vendor|admin(?:/(?:vendors|products|categories))?)/?$", frontend),
 ]

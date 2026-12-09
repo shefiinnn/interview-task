@@ -28,7 +28,7 @@ class Command(BaseCommand):
             raise CommandError("Specify --platform for a file or URL feed.")
         platforms = list(Platform.objects.filter(slug=selection)) if selection else list(Platform.objects.all())
         if not platforms:
-            raise CommandError("Platform missing. Run seed_demo or create the platform in Django Admin.")
+            raise CommandError("Platform missing. Run seed_demo or create a Platform record in manage.py shell.")
         for platform in platforms:
             try:
                 if external:

@@ -1,8 +1,9 @@
-import { ChevronDown, MapPin, ShoppingBag, ShoppingBasket, Store, UserRound } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ShoppingBasket } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api, errorMessage, type Category, type Listing, type Session } from "./api";
 import { AccountPage } from "./account";
+import { AdminPage } from "./admin";
 import { ComparePage } from "./compare";
 import { useApi } from "./hooks";
 import { CartPage, OrdersPage, ProductPage, ShopPage, type CartLine } from "./shop";
@@ -22,28 +23,6 @@ function loadPin() {
     const pin = localStorage.getItem("basketwise.pin") ?? "";
     return /^[1-9][0-9]{5}$/.test(pin) ? pin : "560001";
   } catch { return "560001"; }
-}
-
-function PinControl({ pin, onChange }: { pin: string; onChange: (pin: string) => void }) {
-  const [open, setOpen] = useState(false);
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = new FormData(event.currentTarget).get("pin");
-    onChange(String(next));
-    setOpen(false);
-  }
-  return (
-    <div className="popover-anchor pin-control">
-      <button className="button pin-button" type="button" aria-label={`Delivery PIN ${pin}`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        <MapPin size={18} /> <span><small>Delivery PIN</small><strong>{pin}</strong></span><ChevronDown size={14} />
-      </button>
-      {open ? <form className="popover stack" onSubmit={save}>
-        <label>Delivery PIN<input name="pin" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} defaultValue={pin} required /></label>
-        <small>Sample prices are available for 560001.</small>
-        <button className="button primary">Set PIN code</button>
-      </form> : null}
-    </div>
-  );
 }
 
 export function App() {
@@ -90,38 +69,39 @@ export function App() {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link className="brand" to="/compare"><span className="brand-icon"><ShoppingBasket size={23} strokeWidth={2.4} /></span>Basketwise<span className="brand-period">.</span></Link>
+          <Link className="brand" to="/compare"><ShoppingBasket size={20} aria-hidden="true" /> Basketwise</Link>
           <nav className="main-nav" aria-label="Main navigation">
-            <NavLink to="/compare"><ShoppingBasket size={17} /> Compare</NavLink>
-            <NavLink to="/shop"><Store size={17} /> Marketplace</NavLink>
+            <NavLink to="/compare">Compare</NavLink>
+            <NavLink to="/shop">Shop</NavLink>
+            <NavLink to="/orders">Orders</NavLink>
             {user?.vendor ? <NavLink to="/vendor">Vendor desk</NavLink> : null}
+            {user?.admin ? <NavLink to="/admin">Admin</NavLink> : null}
           </nav>
           <div className="header-actions">
-            <PinControl pin={pin} onChange={setPin} />
-            <NavLink to="/account" className="button square account-link" aria-label="Account" title="Account"><UserRound size={19} /></NavLink>
-            <NavLink to="/cart" className="button dark cart-link" aria-label={`Cart, ${count} items`}><ShoppingBag size={17} /><span>Cart</span><b>{count}</b></NavLink>
+            <NavLink to="/account">Account</NavLink>
+            <NavLink to="/cart" aria-label={`Cart, ${count} items`}>Cart{count ? ` (${count})` : ""}</NavLink>
           </div>
         </div>
       </header>
       <main id="main" className="main">
         <Routes>
           <Route path="/" element={<Navigate to="/compare" replace />} />
-          <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} />} />
-          <Route path="/shop" element={<ShopPage categories={categories.data ?? []} add={add} />} />
-          <Route path="/shop/:id" element={<ProductPage add={add} />} />
+          <Route path="/compare" element={<ComparePage pin={pin} categories={categories.data ?? []} onPinChange={setPin} />} />
+          <Route path="/shop" element={<ShopPage categories={categories.data ?? []} cart={cart} add={add} />} />
+          <Route path="/shop/:id" element={<ProductPage cart={cart} add={add} />} />
           <Route path="/cart" element={<CartPage cart={cart} setCart={setCart} session={session} pin={pin} />} />
           <Route path="/orders" element={<OrdersPage user={user} />} />
           <Route path="/account" element={<AccountPage session={session} save={setSession} loadError={sessionError} retry={() => setAccountAttempt(value => value + 1)} />} />
           <Route path="/vendor" element={<VendorPage user={user} categories={categories.data ?? []} saveSession={setSession} />} />
+          <Route path="/admin/*" element={<AdminPage session={session} sessionError={sessionError} categories={categories.data ?? []} onCategoriesChanged={categories.reload} />} />
           <Route path="*" element={<Navigate to="/compare" replace />} />
         </Routes>
       </main>
-      <footer className="footer">
+      {!user?.vendor && !user?.admin ? <footer className="footer">
         <div className="footer-inner">
-          <Link className="brand" to="/compare"><span className="brand-icon"><ShoppingBasket size={20} /></span>Basketwise<span className="brand-period">.</span></Link>
-          <nav aria-label="More options"><Link to="/orders">My orders</Link><Link to="/vendor">Sell on Basketwise</Link>{user?.admin ? <a href="/admin/">Admin</a> : null}</nav>
+          <Link to="/vendor">Sell on Basketwise</Link>
         </div>
-      </footer>
+      </footer> : null}
     </>
   );
 }

@@ -1,7 +1,28 @@
-import { AlertCircle, ArrowRight, ImageOff, PackageSearch } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { AlertCircle, ImageOff, Search } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { money, type Group, type Product } from "./api";
+import { money, type Category, type Group, type Product } from "./api";
+
+export function ProductSearch({ query, label, onSearch }: { query: string; label: string; onSearch: (query: string) => void }) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSearch(String(new FormData(event.currentTarget).get("search") ?? "").trim());
+  }
+  return <form className="product-search" role="search" aria-label={label} onSubmit={submit}>
+    <Search size={18} aria-hidden="true" />
+    <input type="search" key={query} name="search" aria-label={label} placeholder="Search by product name" defaultValue={query} maxLength={100} />
+    <button className="button primary">Search</button>
+  </form>;
+}
+
+export function CategorySelect({ categories, value, onChange }: {
+  categories: Category[]; value: string; onChange: (category: string) => void;
+}) {
+  return <select aria-label="Product category" value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">All categories</option>
+    {categories.map(category => <option key={category.id} value={category.slug}>{category.name}</option>)}
+  </select>;
+}
 
 export function GroceryPhoto({ product }: { product: Product }) {
   const [failed, setFailed] = useState("");
@@ -21,15 +42,14 @@ export function ErrorNotice({ children }: { children: ReactNode }) {
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty">
-      <PackageSearch size={30} aria-hidden="true" />
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       {children}
     </div>
   );
 }
 
 export function Loading({ children = "Loading…" }: { children?: ReactNode }) {
-  return <p className="loading" role="status"><span />{children}</p>;
+  return <p className="loading" role="status">{children}</p>;
 }
 
 export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
@@ -54,5 +74,5 @@ export function OrderGroup({ group, children }: { group: Group; children?: React
 }
 
 export function ShopLink() {
-  return <Link className="button primary" to="/shop">Browse marketplace <ArrowRight size={17} /></Link>;
+  return <Link className="button primary" to="/shop">Shop groceries</Link>;
 }
